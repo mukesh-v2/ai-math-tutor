@@ -1,256 +1,486 @@
-from pymongo import MongoClient
+# src/database.py
+"""
+Database Manager - MongoDB Atlas & Local Storage
+UPDATED: Production-ready with MongoDB Atlas
+"""
 from datetime import datetime
-import config
+import json
 from pathlib import Path
+from typing import Dict, List, Optional
+import os
 
+# Load environment variables
+from dotenv import load_dotenv
+load_dotenv()
+
+# Import config
+import config
 
 class Database:
     def __init__(self):
-        self.client = MongoClient(config.MONGODB_URI)
-        self.db = self.client[config.DATABASE_NAME]
+        """Initialize database connection"""
+        self.use_mongodb = config.USE_MONGODB
         
-        # Collections
-        self.students = self.db[config.STUDENTS_COLLECTION]
-        self.attempts = self.db[config.ATTEMPTS_COLLECTION]
-        self.progress = self.db[config.PROGRESS_COLLECTION]
-        self.questions = self.db[config.QUESTIONS_COLLECTION]
-        self.sessions = self.db[config.SESSIONS_COLLECTION]
+        if self.use_mongodb:
+            try:
+                from pymongo import MongoClient
+                from pymongo.errors import ConnectionFailure
+                
+                # Connect to MongoDB Atlas
+                self.client = MongoClient(
+                    config.MONGODB_URI,
+                    serverSelectionTimeoutMS=5000,
+                    connectTimeoutMS=10000,
+                    socketTimeoutMS=10000
+                )
+                
+                # Test connection
+                self.client.admin.command('ping')
+                
+                # Get database and collections
+                self.db = self.client[config.DB_NAME]
+                self.students = self.db[config.STUDENTS_COLLECTION]
+                self.attempts = self.db[config.ATTEMPTS_COLLECTION]
+                self.knowledge_states = self.db[config.KNOWLEDGE_STATES_COLLECTION]
+                
+                # Create indexes for better performance
+                self.students.create_index('student_id', unique=True)
+                self.students.create_index('email', unique=True)
+                self.attempts.create_index('student_id')
+                self.attempts.create_index([('student_id', 1), ('timestamp', -1)])
+                self.knowledge_states.create_index([('student_id', 1), ('skill', 1)])
+                
+                print("✅ Connected to MongoDB Atlas")
+                
+            except Exception as e:
+                print(f"❌ MongoDB connection failed: {e}")
+                print("Falling back to local storage...")
+                self.use_mongodb = False
+                self._init_local_storage()
+        else:
+            self._init_local_storage()
+    
+    def _init_local_storage(self):
+        """Initialize local JSON storage"""
+        self.students_file = config.STUDENTS_FILE
+        self.attempts_file = config.ATTEMPTS_FILE
+        self.knowledge_states_file = config.KNOWLEDGE_STATES_FILE
         
-        # Create indexes for better performance
-        self._create_indexes()
+        # Load existing data
+        self.students_data = self._load_json(self.students_file, [])
+        self.attempts_data = self._load_json(self.attempts_file, [])
+        self.knowledge_states_data = self._load_json(self.knowledge_states_file, [])
+        
+        print("✅ Using local storage")
     
-    def _create_indexes(self):
-        """Create database indexes"""
-        self.students.create_index('student_id', unique=True)
-        self.attempts.create_index([('student_id', 1), ('timestamp', -1)])
-        self.progress.create_index([('student_id', 1), ('topic', 1)])
-        self.questions.create_index('question_id', unique=True)
+    def _load_json(self, filepath, default):
+        """Load JSON file"""
+        if filepath.exists():
+            try:
+                with open(filepath, 'r') as f:
+                    return json.load(f)
+            except:
+                return default
+        return default
     
-    # ==================== STUDENT METHODS ====================
+    def save_local_data(self):
+        """Save local data to JSON files"""
+        if not self.use_mongodb:
+            with open(self.students_file, 'w') as f:
+                json.dump(self.students_data, f, indent=2, default=str)
+            with open(self.attempts_file, 'w') as f:
+                json.dump(self.attempts_data, f, indent=2, default=str)
+            with open(self.knowledge_states_file, 'w') as f:
+                json.dump(self.knowledge_states_data, f, indent=2, default=str)
     
-    def create_student(self, student_id, name, grade=8):
-        """Create a new student profile"""
+    # ==================== STUDENT OPERATIONS ====================
+    
+    def create_student(self, student_id, name, email, grade):
+        """Create new student"""
         student = {
             'student_id': student_id,
             'name': name,
+            'email': email,
             'grade': grade,
             'learner_type': 'Average',
-            'created_at': datetime.now(),
             'total_questions': 0,
             'total_correct': 0,
-            'overall_accuracy': 0.0
+            'overall_accuracy': 0.0,
+            'total_xp': 0,
+            'badges': [],
+            'streak_days': 0,
+            'created_at': datetime.now().isoformat()
         }
-        self.students.insert_one(student)
+        
+        if self.use_mongodb:
+            try:
+                self.students.insert_one(student)
+            except Exception as e:
+                print(f"Error creating student: {e}")
+        else:
+            self.students_data.append(student)
+            self.save_local_data()
+        
         return student
     
     def get_student(self, student_id):
-        """Get student profile"""
-        return self.students.find_one({'student_id': student_id})
-    
-    def get_all_students(self):
-        """Get all students"""
-        return list(self.students.find({}, {'_id': 0}))
-    
-    def update_student_stats(self, student_id):
-        """Update student's overall statistics"""
-        # Get all attempts for this student
-        attempts = list(self.attempts.find({'student_id': student_id}))
-        
-        if attempts:
-            total_questions = len(attempts)
-            total_correct = sum(1 for a in attempts if a['is_correct'])
-            accuracy = total_correct / total_questions
-            
-            # Classify learner type
-            if accuracy < config.STRUGGLING_THRESHOLD:
-                learner_type = 'Struggling'
-            elif accuracy > config.ADVANCED_THRESHOLD:
-                learner_type = 'Advanced'
-            else:
-                learner_type = 'Average'
-            
-            self.students.update_one(
-                {'student_id': student_id},
-                {'$set': {
-                    'total_questions': total_questions,
-                    'total_correct': total_correct,
-                    'overall_accuracy': accuracy,
-                    'learner_type': learner_type,
-                    'last_updated': datetime.now()
-                }}
-            )
-    
-    # ==================== ATTEMPT METHODS ====================
-    
-    def log_attempt(self, attempt_data):
-        """Log a student's question attempt"""
-        attempt = {
-            'student_id': attempt_data['student_id'],
-            'session_id': attempt_data['session_id'],
-            'question_id': attempt_data['question_id'],
-            'topic': attempt_data['topic'],
-            'answer_given': attempt_data['answer_given'],
-            'correct_answer': attempt_data['correct_answer'],
-            'is_correct': attempt_data['is_correct'],
-            'time_spent_seconds': attempt_data['time_spent_seconds'],
-            'hints_used': attempt_data['hints_used'],
-            'difficulty_level': attempt_data.get('difficulty_level', 'Intermediate'),
-            'content_format': attempt_data.get('content_format', 'Text'),
-            'attempt_number': attempt_data.get('attempt_number', 1),
-            'timestamp': datetime.now()
-        }
-        result = self.attempts.insert_one(attempt)
-        
-        # Update student stats
-        self.update_student_stats(attempt_data['student_id'])
-        
-        return result.inserted_id
-    
-    def get_recent_attempts(self, student_id, limit=10):
-        """Get student's recent attempts"""
-        return list(self.attempts.find(
-            {'student_id': student_id}
-        ).sort('timestamp', -1).limit(limit))
-    
-    def get_topic_attempts(self, student_id, topic):
-        """Get all attempts for a specific topic"""
-        return list(self.attempts.find({
-            'student_id': student_id,
-            'topic': topic
-        }).sort('timestamp', -1))
-    
-    # ==================== PROGRESS METHODS ====================
-    
-    def update_progress(self, student_id, topic, mastery_score, 
-                       current_difficulty, preferred_format):
-        """Update student's progress for a topic"""
-        progress = {
-            'student_id': student_id,
-            'topic': topic,
-            'mastery_score': mastery_score,
-            'current_difficulty': current_difficulty,
-            'preferred_format': preferred_format,
-            'last_updated': datetime.now()
-        }
-        
-        self.progress.update_one(
-            {'student_id': student_id, 'topic': topic},
-            {'$set': progress},
-            upsert=True
-        )
-    
-    def get_progress(self, student_id, topic=None):
-        """Get student's progress"""
-        query = {'student_id': student_id}
-        if topic:
-            query['topic'] = topic
-            return self.progress.find_one(query)
-        return list(self.progress.find(query))
-    
-    # ==================== QUESTION METHODS ====================
-    
-    def add_question(self, question_data):
-        """Add a question to the database"""
-        question = {
-            'question_id': question_data['question_id'],
-            'topic': question_data['topic'],
-            'question_text': question_data['question_text'],
-            'correct_answer': question_data['correct_answer'],
-            'difficulty': question_data['difficulty'],
-            'format_type': question_data.get('format_type', 'Text'),
-            'hint_text': question_data.get('hint_text', ''),
-            'explanation': question_data.get('explanation', ''),
-            'skill_id': question_data.get('skill_id', None)
-        }
-        self.questions.insert_one(question)
-    
-    def get_questions_by_topic(self, topic, difficulty=None):
-        """Get questions for a topic"""
-        query = {'topic': topic}
-        if difficulty:
-            query['difficulty'] = difficulty
-        return list(self.questions.find(query, {'_id': 0}))
-    
-    def get_random_question(self, topic, difficulty):
-        """Get a random question"""
-        questions = self.get_questions_by_topic(topic, difficulty)
-        if questions:
-            import random
-            return random.choice(questions)
+        """Get student by ID"""
+        if self.use_mongodb:
+            return self.students.find_one({'student_id': student_id})
+        else:
+            for student in self.students_data:
+                if student.get('student_id') == student_id:
+                    return student
         return None
     
-    # ==================== SESSION METHODS ====================
+    def update_student(self, student_id, updates):
+        """Update student data"""
+        if self.use_mongodb:
+            self.students.update_one(
+                {'student_id': student_id},
+                {'$set': updates}
+            )
+        else:
+            for student in self.students_data:
+                if student.get('student_id') == student_id:
+                    student.update(updates)
+                    break
+            self.save_local_data()
     
-    def create_session(self, student_id, topic):
-        """Create a new learning session"""
-        session = {
-            'session_id': f"SESSION_{student_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+    # ==================== ATTEMPT OPERATIONS ====================
+    
+    def log_attempt(self, attempt_data):
+        """Log student attempt"""
+        attempt_data['timestamp'] = datetime.now().isoformat()
+        
+        if self.use_mongodb:
+            self.attempts.insert_one(attempt_data)
+        else:
+            self.attempts_data.append(attempt_data)
+            self.save_local_data()
+        
+        # Update student stats
+        self._update_student_stats(attempt_data)
+    
+    def _update_student_stats(self, attempt_data):
+        """Update student statistics after attempt"""
+        student = self.get_student(attempt_data['student_id'])
+        
+        if student:
+            total_q = student.get('total_questions', 0) + 1
+            total_c = student.get('total_correct', 0) + (1 if attempt_data['is_correct'] else 0)
+            accuracy = total_c / total_q if total_q > 0 else 0
+            
+            self.update_student(attempt_data['student_id'], {
+                'total_questions': total_q,
+                'total_correct': total_c,
+                'overall_accuracy': accuracy
+            })
+    
+    def get_recent_attempts(self, student_id, limit=50):
+        """Get recent attempts for student"""
+        if self.use_mongodb:
+            attempts = list(self.attempts.find(
+                {'student_id': student_id}
+            ).sort('timestamp', -1).limit(limit))
+            return attempts
+        else:
+            student_attempts = [
+                a for a in self.attempts_data 
+                if a.get('student_id') == student_id
+            ]
+            student_attempts.sort(
+                key=lambda x: x.get('timestamp', ''),
+                reverse=True
+            )
+            return student_attempts[:limit]
+    
+    def get_topic_attempts(self, student_id, topic):
+        """Get attempts for specific topic"""
+        if self.use_mongodb:
+            return list(self.attempts.find({
+                'student_id': student_id,
+                'topic': topic
+            }))
+        else:
+            return [
+                a for a in self.attempts_data
+                if a.get('student_id') == student_id and a.get('topic') == topic
+            ]
+    
+    # ==================== KNOWLEDGE STATE OPERATIONS ====================
+    
+    def update_knowledge_state(self, student_id, skill, probability):
+        """Update BKT knowledge state"""
+        state = {
             'student_id': student_id,
-            'topic': topic,
-            'start_time': datetime.now(),
-            'end_time': None,
-            'questions_attempted': 0,
-            'questions_correct': 0,
-            'status': 'active'
+            'skill': skill,
+            'probability': probability,
+            'last_updated': datetime.now().isoformat()
         }
-        self.sessions.insert_one(session)
-        return session['session_id']
-    
-    def end_session(self, session_id):
-        """End a learning session"""
-        self.sessions.update_one(
-            {'session_id': session_id},
-            {'$set': {
-                'end_time': datetime.now(),
-                'status': 'completed'
-            }}
-        )
-    
-    def update_session_stats(self, session_id, correct):
-        """Update session statistics"""
-        increment = {'questions_attempted': 1}
-        if correct:
-            increment['questions_correct'] = 1
         
-        self.sessions.update_one(
-            {'session_id': session_id},
-            {'$inc': increment}
-        )
+        if self.use_mongodb:
+            self.knowledge_states.update_one(
+                {'student_id': student_id, 'skill': skill},
+                {'$set': state},
+                upsert=True
+            )
+        else:
+            # Find and update or append
+            found = False
+            for ks in self.knowledge_states_data:
+                if (ks.get('student_id') == student_id and 
+                    ks.get('skill') == skill):
+                    ks.update(state)
+                    found = True
+                    break
+            
+            if not found:
+                self.knowledge_states_data.append(state)
+            
+            self.save_local_data()
     
-    # ==================== ANALYTICS METHODS ====================
+    def get_knowledge_state(self, student_id, skill):
+        """Get knowledge state for skill"""
+        if self.use_mongodb:
+            state = self.knowledge_states.find_one({
+                'student_id': student_id,
+                'skill': skill
+            })
+            return state.get('probability', config.BKT_PARAMS['p_init']) if state else config.BKT_PARAMS['p_init']
+        else:
+            for ks in self.knowledge_states_data:
+                if (ks.get('student_id') == student_id and 
+                    ks.get('skill') == skill):
+                    return ks.get('probability', config.BKT_PARAMS['p_init'])
+            return config.BKT_PARAMS['p_init']
     
-    def get_performance_metrics(self, student_id, last_n=10):
-        """Calculate performance metrics for AI engine"""
-        recent_attempts = self.get_recent_attempts(student_id, last_n)
+    def get_all_knowledge_states(self, student_id):
+        """Get all knowledge states for student"""
+        if self.use_mongodb:
+            return list(self.knowledge_states.find({'student_id': student_id}))
+        else:
+            return [
+                ks for ks in self.knowledge_states_data
+                if ks.get('student_id') == student_id
+            ]
+    
+    # ==================== ANALYTICS ====================
+    
+    def get_performance_metrics(self, student_id):
+        """Get comprehensive performance metrics"""
+        attempts = self.get_recent_attempts(student_id, limit=1000)
         
-        if not recent_attempts:
+        if not attempts:
             return {
-                'accuracy': 0.5,
-                'avg_time': 60,
-                'avg_hints': 0,
-                'total_attempts': 0
+                'total_attempts': 0,
+                'accuracy': 0,
+                'avg_time': 0,
+                'avg_hints': 0
             }
         
-        correct_count = sum(1 for a in recent_attempts if a['is_correct'])
-        total_time = sum(a['time_spent_seconds'] for a in recent_attempts)
-        total_hints = sum(a['hints_used'] for a in recent_attempts)
+        correct = sum(1 for a in attempts if a.get('is_correct'))
+        total_time = sum(a.get('time_spent_seconds', 0) for a in attempts)
+        total_hints = sum(a.get('hints_used', 0) for a in attempts)
         
         return {
-            'accuracy': correct_count / len(recent_attempts),
-            'avg_time': total_time / len(recent_attempts),
-            'avg_hints': total_hints / len(recent_attempts),
-            'total_attempts': len(recent_attempts)
+            'total_attempts': len(attempts),
+            'accuracy': correct / len(attempts) if attempts else 0,
+            'avg_time': total_time / len(attempts) if attempts else 0,
+            'avg_hints': total_hints / len(attempts) if attempts else 0
         }
     
     def get_topic_mastery(self, student_id, topic):
-        """Calculate mastery score for a topic"""
+        """Calculate topic mastery percentage"""
         attempts = self.get_topic_attempts(student_id, topic)
         
         if not attempts:
             return 0.0
         
-        correct_count = sum(1 for a in attempts if a['is_correct'])
-        return (correct_count / len(attempts)) * 100
+        # Weight recent attempts more heavily
+        recent = attempts[-20:] if len(attempts) > 20 else attempts
+        correct = sum(1 for a in recent if a.get('is_correct'))
+        
+        mastery = (correct / len(recent)) * 100
+        return round(mastery, 1)
+    
+    def get_all_students(self):
+        if self.use_mongodb:
+            return list(self.students.find())
+        else:
+            return self.students_data
+    
+    def get_student_by_email(self, email):
+        if self.use_mongodb:
+            return self.students.find_one({'email': email})
+        else:
+            for student in self.students_data:
+                if student.get('email') == email:
+                    return student
+        return None
 
-# Singleton instance
+    def is_teacher(self, email):
+        """Check if email belongs to a teacher"""
+        if not email:
+            return False
+        
+        # Import config here to avoid circular imports
+        import config
+        
+        # Get teacher emails from config
+        teacher_emails = getattr(config, 'TEACHER_EMAILS', [])
+        
+        # If it's a string, convert to list
+        if isinstance(teacher_emails, str):
+            teacher_emails = [e.strip() for e in teacher_emails.split(',')]
+        
+        # Check if email is in teacher list (case-insensitive)
+        return email.lower() in [t.lower().strip() for t in teacher_emails]
+    
+    def get_all_students(self):
+        """Get all students (for teachers)"""
+        if self.use_mongodb:
+            return list(self.students.find())
+        else:
+            return self.students_data
+    
+    def get_student_by_email(self, email):
+        """Get student by email"""
+        if self.use_mongodb:
+            return self.students.find_one({'email': email})
+        else:
+            for student in self.students_data:
+                if student.get('email', '').lower() == email.lower():
+                    return student
+        return None
+    
+    def get_class_stats(self):
+        """Get overall class statistics"""
+        students = self.get_all_students()
+        
+        if not students:
+            return {
+                'total_students': 0,
+                'total_questions': 0,
+                'avg_accuracy': 0,
+                'avg_xp': 0
+            }
+        
+        total_questions = sum(s.get('total_questions', 0) for s in students)
+        total_correct = sum(s.get('total_correct', 0) for s in students)
+        avg_accuracy = (total_correct / total_questions * 100) if total_questions > 0 else 0
+        avg_xp = sum(s.get('total_xp', 0) for s in students) / len(students) if students else 0
+        
+        return {
+            'total_students': len(students),
+            'total_questions': total_questions,
+            'avg_accuracy': round(avg_accuracy, 1),
+            'avg_xp': round(avg_xp, 0)
+        }
+    
+    def get_top_performers(self, limit=5):
+        """Get top performing students by XP"""
+        students = self.get_all_students()
+        
+        if not students:
+            return []
+        
+        # Sort by XP (descending)
+        sorted_students = sorted(
+            students,
+            key=lambda s: s.get('total_xp', 0),
+            reverse=True
+        )
+        
+        return sorted_students[:limit]
+    
+    def get_most_improved(self, limit=5):
+        """Get most improved students based on recent accuracy"""
+        students = self.get_all_students()
+        improved = []
+        
+        for student in students:
+            student_id = student.get('student_id')
+            if not student_id:
+                continue
+            
+            attempts = self.get_recent_attempts(student_id, limit=50)
+            
+            if len(attempts) < 10:
+                continue
+            
+            # Compare first 25% (oldest) vs last 25% (newest)
+            quarter = len(attempts) // 4
+            if quarter == 0:
+                continue
+            
+            # Note: get_recent_attempts returns newest first, so we reverse the logic
+            old_attempts = attempts[-quarter:]  # Oldest
+            new_attempts = attempts[:quarter]    # Newest
+            
+            old_accuracy = sum(1 for a in old_attempts if a.get('is_correct')) / len(old_attempts) if old_attempts else 0
+            new_accuracy = sum(1 for a in new_attempts if a.get('is_correct')) / len(new_attempts) if new_attempts else 0
+            
+            improvement = new_accuracy - old_accuracy
+            
+            if improvement > 0:
+                improved.append({
+                    'student': student,
+                    'improvement': improvement * 100
+                })
+        
+        # Sort by improvement (descending)
+        improved.sort(key=lambda x: x['improvement'], reverse=True)
+        
+        return [item['student'] for item in improved[:limit]]
+    
+    def get_learner_type_distribution(self):
+        """Get distribution of learner types across all students"""
+        students = self.get_all_students()
+        
+        distribution = {
+            'Struggling': 0,
+            'Average': 0,
+            'Advanced': 0
+        }
+        
+        for student in students:
+            learner_type = student.get('learner_type', 'Average')
+            if learner_type in distribution:
+                distribution[learner_type] += 1
+            else:
+                distribution['Average'] += 1
+        
+        return distribution
+    
+    def get_topic_performance_all_students(self, topic):
+        """Get performance metrics for a topic across all students"""
+        students = self.get_all_students()
+        
+        total_attempts = 0
+        total_correct = 0
+        total_time = 0
+        
+        for student in students:
+            student_id = student.get('student_id')
+            if not student_id:
+                continue
+            
+            attempts = self.get_topic_attempts(student_id, topic)
+            
+            total_attempts += len(attempts)
+            total_correct += sum(1 for a in attempts if a.get('is_correct'))
+            total_time += sum(a.get('time_spent_seconds', 0) for a in attempts)
+        
+        accuracy = (total_correct / total_attempts * 100) if total_attempts > 0 else 0
+        avg_time = total_time / total_attempts if total_attempts > 0 else 0
+        
+        return {
+            'total_attempts': total_attempts,
+            'total_correct': total_correct,
+            'accuracy': round(accuracy, 1),
+            'avg_time': round(avg_time, 1)
+        }
+
+# Global database instance
 db = Database()

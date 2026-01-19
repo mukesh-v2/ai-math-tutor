@@ -1,0 +1,293 @@
+{
+  "report_metadata": {
+    "student_id": "STUE486A040",
+    "student_name": "Mukesh Achari",
+    "generated_date": "2026-01-20T01:19:35.806853",
+    "report_period": "30 days",
+    "report_version": "1.0"
+  },
+  "student_profile": {
+    "name": "Mukesh Achari",
+    "email": "mukeshvenkat5@gmail.com",
+    "grade": 8,
+    "learner_type": "Advanced",
+    "level": 1,
+    "total_xp": 0,
+    "badges_earned": 0,
+    "member_since": "2026-01-19 22:51:56.811000"
+  },
+  "overall_performance": {
+    "total_questions": 57,
+    "total_correct": 50,
+    "overall_accuracy": "87.7%",
+    "average_time_per_question": "45.6s",
+    "average_hints_used": "0.04",
+    "completion_rate": "95%"
+  },
+  "topic_mastery": {
+    "Fractions": {
+      "mastery": 93.8,
+      "total_attempts": 46,
+      "correct": 39,
+      "accuracy": 84.78260869565217
+    },
+    "Basic Algebra": {
+      "mastery": 100.0,
+      "total_attempts": 11,
+      "correct": 11,
+      "accuracy": 100.0
+    },
+    "Geometry Basics": {
+      "mastery": 0.0,
+      "total_attempts": 0,
+      "correct": 0,
+      "accuracy": 0.0
+    }
+  },
+  "skill_analysis": {
+    "strengths": [
+      {
+        "skill": "fractions",
+        "mastery": "93.8%",
+        "status": "Mastered"
+      },
+      {
+        "skill": "algebra",
+        "mastery": "100.0%",
+        "status": "Mastered"
+      }
+    ],
+    "areas_to_improve": [
+      {
+        "skill": "geometry",
+        "mastery": "0.0%",
+        "status": "Needs Practice"
+      }
+    ]
+  },
+  "learning_insights": {
+    "learner_type": "Advanced",
+    "learning_style": "Speedy Students",
+    "ai_recommendations": [
+      "Challenge yourself with Advanced difficulty questions",
+      "Explore geometry to expand your skills",
+      "Try to solve questions without hints for deeper learning",
+      "Consider peer tutoring to reinforce your knowledge"
+    ],
+    "next_focus": {
+      "skill": "geometry",
+      "reason": "Low mastery (0.0%) - needs practice"
+    }
+  },
+  "time_analysis": [
+    {
+      "date": "2026-01-19",
+      "questions": 40,
+      "correct": 37,
+      "accuracy": "92.5%"
+    },
+    {
+      "date": "2026-01-20",
+      "questions": 10,
+      "correct": 9,
+      "accuracy": "90.0%"
+    }
+  ],
+  "difficulty_progression": {
+    "Beginner": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": "100.0%"
+    },
+    "Intermediate": {
+      "total": 33,
+      "correct": 31,
+      "accuracy": "93.9%"
+    },
+    "Advanced": {
+      "total": 14,
+      "correct": 12,
+      "accuracy": "85.7%"
+    }
+  },
+  "badges": [],
+  "recent_activity": [
+    {
+      "date": "2026-01-20T00:08:35.109000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": true,
+      "time_spent": "2s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:08:28.585000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": true,
+      "time_spent": "2s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:08:22.955000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": true,
+      "time_spent": "4s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:08:12.577000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": true,
+      "time_spent": "3s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:08:05.711000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": true,
+      "time_spent": "5s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:07:56.795000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": true,
+      "time_spent": "3s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:07:49.986000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": true,
+      "time_spent": "3s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:07:35.578000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": false,
+      "time_spent": "5s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:07:26.670000",
+      "topic": "fractions",
+      "difficulty": "Advanced",
+      "correct": true,
+      "time_spent": "19s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-20T00:07:00.374000",
+      "topic": "fractions",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "14s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:59:30.481000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "2s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:59:23.824000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "2s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:59:18.856000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "2s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:59:14.069000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "2s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:59:08.725000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "2s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:59:02.831000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "3s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:58:56.873000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "2s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:58:51.961000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "5s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:58:44.051000",
+      "topic": "algebra",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "5s",
+      "xp_earned": 0
+    },
+    {
+      "date": "2026-01-19T23:58:35.425000",
+      "topic": "fractions",
+      "difficulty": "Intermediate",
+      "correct": true,
+      "time_spent": "17s",
+      "xp_earned": 0
+    }
+  ],
+  "recommendations": {
+    "study_plan": {
+      "duration": "1 week",
+      "focus": "geometry",
+      "daily_goal": "15 questions",
+      "difficulty_mix": "20% Intermediate, 80% Advanced",
+      "strategy": "Challenge yourself with advanced problems"
+    },
+    "practice_suggestions": [
+      "Practice geometry - current mastery: 0.0%"
+    ],
+    "goal_suggestions": [
+      "Maintain 85%+ accuracy while attempting harder questions",
+      "Complete 50 questions this week",
+      "Earn 3 new badges this month"
+    ]
+  }
+}
